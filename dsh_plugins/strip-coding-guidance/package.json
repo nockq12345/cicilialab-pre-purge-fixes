@@ -1,0 +1,12 @@
+{
+  "name": "dsh-plugin-strip-coding-guidance",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "description": "Strip coding-agent guidance sections from the system prompt while keeping the tools themselves.",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

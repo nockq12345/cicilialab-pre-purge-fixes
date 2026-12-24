@@ -1,0 +1,20 @@
+{
+  "name": "dsh-plugin-companion-state",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "description": "AI companion state (goals / P matrix) as a DSH plugin.",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node test-numeric.js"
+  }
+}

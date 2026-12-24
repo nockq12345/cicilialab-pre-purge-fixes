@@ -1,0 +1,30 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: false
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      dsh-plugin-companion-state:
+        specifier: file:../../../dsh_plugins/companion-state
+        version: file:../../../dsh_plugins/companion-state
+      dsh-plugin-strip-coding-guidance:
+        specifier: file:../../../dsh_plugins/strip-coding-guidance
+        version: file:../../../dsh_plugins/strip-coding-guidance
+
+packages:
+
+  dsh-plugin-companion-state@file:../../../dsh_plugins/companion-state:
+    resolution: {directory: ../../../dsh_plugins/companion-state, type: directory}
+
+  dsh-plugin-strip-coding-guidance@file:../../../dsh_plugins/strip-coding-guidance:
+    resolution: {directory: ../../../dsh_plugins/strip-coding-guidance, type: directory}
+
+snapshots:
+
+  dsh-plugin-companion-state@file:../../../dsh_plugins/companion-state: {}
+
+  dsh-plugin-strip-coding-guidance@file:../../../dsh_plugins/strip-coding-guidance: {}

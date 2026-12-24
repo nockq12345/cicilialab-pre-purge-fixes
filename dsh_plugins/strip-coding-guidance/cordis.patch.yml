@@ -1,0 +1,8 @@
+# strip-coding-guidance 的 bundle patch
+#
+# 只做一件事：把「你是程序员」的那些 guidance 段从 system prompt 里剔掉。
+# 工具本身（read/write/edit/apply_patch/glob/grep/pwsh/subagent...）一个不动。
+
+- insert:
+    - id: strip-coding-guidance
+      name: 'dsh-plugin-strip-coding-guidance'

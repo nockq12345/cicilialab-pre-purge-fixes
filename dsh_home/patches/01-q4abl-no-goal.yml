@@ -1,0 +1,141 @@
+# 把项目接进 DSH —— 第一阶段 patch（2026-12-14）
+#
+# 目标（用户 2026-12-14 当面定）：
+#   ① 本机跑
+#   ② 状态机用 TS 重写（后续阶段）
+#   ③ 用 DSH 的容器
+#   ④ **不启用 DSH 的 goal 包**（我们的 goals 当数据挂旁边）
+#   ⑤ 守 DSH 的规矩
+#
+# 这一份只做两件事：
+#   A. 把模型指向本机/新机的 q4-abl（OpenAI 兼容）
+#   B. **关掉 DSH 的 goal 全家桶**
+#
+# 用法：
+#   dsh --profile headless --patch D:\xunlian\dsh_home\patches\01-q4abl-no-goal.yml
+
+# ── A. 模型：q4-abl，OpenAI 兼容 ─────────────────────────────────
+# baseURL 指向 18213。⚠ 18213 目前监听 127.0.0.1（新机上），
+# 本机跑就要改成新机 IP，或者把 18213 改成 0.0.0.0 监听。
+- id: llm-pi-ai
+  config:
+    providers:
+      q4abl:
+        displayName: Q4-ABL (local)
+        # ★ 必须是 openai-completions —— q4-abl 是 OpenAI 兼容接口，
+        #   实测 /v1/models 返回 {"models":[{"model":"q4-abl",...}]}
+        api: openai-completions
+        baseURL: http://192.168.10.31:18213/v1
+        # 本机 llama-server 不要 key，但配置项必须给个非空名字；
+        # 具体值由环境变量 Q4ABL_API_KEY 提供（随便填，例如 "local"）
+        apiKeyEnv: Q4ABL_API_KEY
+        # ★ 2026-12-17：限制思考长度（用户要求）。
+        #   原理（读 pi-ai openai-completions.js:667 + 对新机 18213 实测）：
+        #   配了 thinkingTokenBudgetField（在模型 compat 里）后，pi-ai 会在请求顶层带
+        #   thinking_budget_tokens（llama.cpp 认这个字段；实测 150 会把思考截断后
+        #   正常出正文）。预算按 reasoningEffort 档位取，且被 clamp 到
+        #   max_tokens-1024。talk/look 走 04 的 low（512）；reflect 走 01 的 high（1024）。
+        #   ⚠ thinkingBudgets 是 provider 级字段（model 级 schema 没有它）。
+        thinkingBudgets:
+          minimal: 256
+          low: 512
+          medium: 768
+          high: 1024
+        models:
+          - id: q4-abl
+            contextWindow: 16384    # 实测 18213 的 n_ctx 是 16384
+            # ★ 2026-12-17：4096 → 6144。思考与正文共享 max_tokens，1024 留给正文后
+            #   仍有余量（思考上限由 thinkingBudgets 控制，见下方 provider 级配置）。
+            maxOutputTokens: 6144
+            # ── 关思考（2026-12-14 用户当面定：「dsh 是能关思考的，并且也能正常调用工具」）──
+            # ★ 原理（已读 pi-ai 源码 + 已对远端 18213 实测，见 _probe_notink.py）：
+            #   不写 reasoningEfforts ⇒ pi-ai 判本模型「非推理」⇒ model.reasoning=false
+            #   ⇒ **一个推理参数都不发** ⇒ llama-server 按自己的 --reasoning-budget -1 无限思考。
+            #   这是「我们没有开它、它却在思考」的真因。
+            #   写了 reasoningEfforts ⇒ reasoning=true ⇒ 选 off 时 pi-ai 走 thinkingFormat
+            #   分支，发 chat_template_kwargs.enable_thinking=false。
+            # ★ 为什么必须是 qwen-chat-template 而不是 qwen：
+            #   qwen 发的是**顶层** enable_thinking —— 实测远端不认（reasoning 仍 19 字）。
+            # ★★ 但 qwen-chat-template 默认会额外发 preserve_thinking: true，
+            #   而**这个键会让思考以文本形式压进 content**（2026-12-14 实测铁证）：
+            #     et=F + preserve=T → content = '...' + '思考过程：\nThe user is chatting casually...'
+            #     et=F + preserve=F → 干净中文
+            #   注意 reasoning_content 字段在这两种情况下都是 0 ——
+            #   **所以"reasoning=0"不能当关闭成功的证据**（教训库 id=705 同款坑）。
+            #   源码的 qwen-chat-template 分支把 preserve_thinking 写死成 true、没有开关，
+            #   ⇒ 必须改用 chat-template 让 chatTemplateKwargs 自己给值。
+            # off: null 是合法写法（源码注释：only "off" may leave it empty）。
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
+            compat:
+              # ★ 用 chat-template（可配置），不用 qwen-chat-template（写死 preserve_thinking）
+              thinkingFormat: chat-template
+              # ★ 2026-12-17：顶层思考预算字段（llama.cpp 用这个名字；默认关闭）
+              thinkingTokenBudgetField: thinking_budget_tokens
+              chatTemplateKwargs:
+                enable_thinking:
+                  $var: thinking.enabled
+                # 2026-12-15：Qwen4 模板的 <think> 第一人称锚（只在 effort != off 时由模板拼接）
+                think_prefix: "我坐在这儿想，"
+                # ★ 2026-12-15 18:40 用户要求「把思考开到高」⇒ reasoningEffort 改 high。
+                #   preserve_thinking 仍留 false：它管的是**历史 thinking 块是否保留进 prompt**，
+                #   开着会把上一轮思考正文混进 content（12-14 实测：et=F+preserve=T 时
+                #   content 里出现「思考过程：\nThe user is chatting casually...」）。
+                #   思考要进 reasoning 通道，不能进 content。
+                preserve_thinking: false
+
+# 默认模型换成 q4abl —— 否则 agent 还是走 deepseek-official
+- id: agent-default-model
+  config:
+    provider: q4abl
+    model: q4-abl
+    # ★ 2026-12-15 18:40 用户要求「把思考开到高」：off → high。
+    #   原注释（保留作沿革）：不写它时默认也是 off（DSH 会把缺省当 off），
+    #   显式写出来是为了防 GUI / 别处存过一个 reasoningEffort 把它顶掉。
+    reasoningEffort: high
+
+# ── B. 关掉 DSH 的 goal 全家桶 ──────────────────────────────────
+# ★ 为什么：我们自己有 goals（his_attention / self_respect / comfort），
+#   两套并存必然打架。DSH 的 goal 是「长任务目标追踪」，语义不同。
+- id: goal
+  disabled: true
+- id: goal-round-driver
+  disabled: true
+- id: command-goal
+  disabled: true
+- id: tool-goal
+  disabled: true
+
+# ── C. companion-state 插件：告诉它用哪个 provider/model 去跑 appraisal ──
+# ★ 为什么写在这里而不是另一个 _tmp 文件（2026-12-14 深夜固化）
+#   appraisal 需要额外调一次 LLM 判「这句话对三个目标各有利还是有害」。
+#   `ctx.llm.stream()` 必须显式给 provider + model，不给就静默不执行
+#   （而且是以 finish{kind:error} 的形式静默返回，不抛异常 —— 查了三轮才发现）。
+#   之前它放在 `_tmp-appraisal-cfg.yml`，是个临时文件，误删就整条通道失效。
+- id: companion-state
+  config:
+    agent: lead
+    provider: q4abl
+    model: q4-abl
+    # ★ goals 翻成一句进 prompt —— 已被计划证伪（240 次配对），默认关闭
+    goalsInPrompt: false
+    # ★ appraisal 通道（计划指定的那条）
+    appraisal: true
+    # ★ 2026-12-15 20:47：第六项换形态——固定四句不进 system（模板化），
+    #   改成状态条件化记忆召回：情绪一致性只改「哪些记忆浮上来」的排序。
+    affectRecall: true
+    affectRecallWeight: 0.20
+    # ★ 跨场记忆召回条数
+    recallK: 5
+    # ★ 记忆注入形态（2026-12-14 定）：客观陈述 + 时间边界，不用引语/「你还记得」
+    #   statement = `他以前提过（不是今天刚发生的）：X。`
+    memoryForm: statement
+    # ★ 2026-12-15：用户说「先不要起 mc」——MC 世界工具暂时关掉；
+    #   行动/工具通道走开放记忆 + 策略实验室（mem_save / strategy_propose 等）
+    mc: false
+    mcUrl: http://127.0.0.1:25580
+    # ★ 2026-12-15：单轮最多 16 步（超了插件会剥掉 tools 逼她说话；防 16k 上下文撑爆 → thought 空白）
+    maxStepsPerTurn: 8

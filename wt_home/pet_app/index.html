@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 桌宠</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
+    font-family: "Microsoft YaHei", system-ui, sans-serif; user-select: none; }
+  /* 2026-12-16：改成竖排 flex —— 玻璃框在上、立绘在下，框长高时立绘自动让位，不再压脸 */
+  #stage { position: relative; display: flex; flex-direction: column;
+    align-items: center; width: 100vw; height: 100vh; }
+
+  /* ── 立绘 ── */
+  #avatar {
+    /* 2026-12-16：固定按 880px（跟随缩放），窗口长高时不再被压扁 */
+    flex: 0 0 auto;
+    height: calc(880px * var(--pet-scale, 1));
+    width: auto; max-width: 100%;
+    object-fit: contain; object-position: bottom center;
+    pointer-events: none;
+  }
+
+  /* ── 头顶玻璃窗 ── */
+  /* 拖动/滚轮热区：跟着立绘走，指针在上面时窗口才接鼠标 */
+  #draghot {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 0; width: 50%; height: 52%;
+    cursor: move; z-index: 4;
+    pointer-events: auto;
+    background: transparent;
+  }
+
+  #glass {
+    /* 2026-12-16：不再绝对定位压住立绘，改成 flex 里的第一项，把立绘往下挤 */
+    position: relative; flex: 0 0 auto;
+    order: -1;                 /* DOM 里立绘在前，这里强制玻璃框排最上 */
+    margin: 0 auto;
+    /* 2026-12-16：框大小跟着文字走 —— 宽度按内容自适应（有上下限），高度自然撑开 */
+    width: max-content;
+    min-width: 270px;
+    max-width: calc(100vw - 40px);
+    z-index: 10;
+    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(236,244,255,.34) 0%, rgba(206,224,246,.22) 55%, rgba(226,236,252,.30) 100%);
+    border: 1px solid rgba(255,255,255,.42);
+    box-shadow: 0 8px 30px rgba(120,150,200,.20), inset 0 1px 0 rgba(255,255,255,.55);
+    padding: 12px 14px 10px;
+    transition: opacity .35s ease;
+    opacity: .96;
+    pointer-events: auto;
+  }
+  #glass.show { opacity: 1; }
+  #glass.dim { opacity: .42; }
+  #glass.hover { background: rgba(232, 242, 255, .26); }
+
+  #bubble {
+    color: #f3f7ff; font-size: 15px; line-height: 1.55;
+    text-shadow: 0 1px 4px rgba(20,30,50,.55);
+    min-height: 0;
+    /* 2026-12-16：原来 max-height:150px + overflow:hidden 会把长句直接截掉；
+       现在按文字多少自然撑开，超高时框内滚动，不再藏字 */
+    max-height: 58vh; overflow-y: auto;
+    padding-right: 16px;
+    margin-bottom: 8px; word-break: break-word;
+    white-space: pre-wrap;
+  }
+  #bubble:empty { display: none; }
+  #bubble:empty + #row { margin-top: 0; }
+
+  #row { display: flex; align-items: center; gap: 6px; }
+  #inp {
+    flex: 1; min-width: 0;
+    background: rgba(255,255,255,.62);
+    border: 1px solid rgba(255,255,255,.7);
+    border-radius: 10px; padding: 7px 10px;
+    font-size: 13px; color: #1d2430; outline: none;
+  }
+  #inp::placeholder { color: rgba(40,55,80,.45); }
+  #inp:focus { background: rgba(255,255,255,.82); border-color: rgba(120,170,255,.9); }
+  #send, #mic {
+    width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.55); color: #2c3a52; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .2s, transform .1s;
+  }
+  #send:hover, #mic:hover { background: rgba(255,255,255,.85); }
+  #send:active, #mic:active { transform: scale(.94); }
+  #mic.rec { background: rgba(255,120,140,.85); color: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow: 0 0 0 0 rgba(255,120,140,.5);} 50%{ box-shadow: 0 0 0 8px rgba(255,120,140,0);} }
+
+  #hint { margin-top: 0px; font-size: 11px; color: rgba(235,245,255,.72); text-shadow: 0 1px 3px rgba(20,30,50,.6); }
+  #close {
+    position: absolute; right: 8px; top: 8px; width: 18px; height: 18px; border-radius: 50%;
+    border: none; background: rgba(255,255,255,.35); color: #33415a; cursor: pointer; font-size: 11px;
+    display: none; align-items: center; justify-content: center;
+  }
+  #glass:hover #close { display: flex; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="avatar" src="../assets/cicilia_880.png" alt="">
+  <div id="draghot"></div>
+  <div id="glass">
+    <button id="close" title="隐藏">×</button>
+    <div id="bubble"></div>
+    <div id="row">
+      <input id="inp" type="text" placeholder="跟她说点什么…" autocomplete="off">
+      <button id="mic" title="按住说话（、键）">🎤</button>
+      <button id="send" title="发送（Enter）">➤</button>
+    </div>
+    <div id="hint">按住「、」键说话（全局）· Ctrl+Alt+H 隐藏</div>
+  </div>
+</div>
+<script>
+const API = 'http://127.0.0.1:8813';
+const glass = document.getElementById('glass');
+const bubble = document.getElementById('bubble');
+const inp = document.getElementById('inp');
+const stage = document.getElementById('stage');
+
+let ignore = true;
+let since = 0;
+let hoverTimer = null;
+let dragging = false;
+const hot = document.getElementById('draghot');
+
+// ── 鼠标穿透：指针落在玻璃窗或立绘热区上时接鼠标（拖动要先接到 mousedown）──
+function setIgnore(next) {
+  if (next === ignore) return;
+  ignore = next;
+  window.petHost.setIgnoreMouse(ignore);
+}
+// 悬停判断由主进程轮询光标后发坐标（窗口未聚焦时 forward mousemove 收不到）
+function updateHover(x, y) {
+  if (dragging) return;
+  const el = document.elementFromPoint(x, y);
+  const onGlass = !!(el && el.closest && el.closest('#glass'));
+  const onHot = !!(el && el.closest && el.closest('#draghot'));
+  setIgnore(!(onGlass || onHot));
+  glass.classList.toggle('hover', onGlass);
+}
+if (window.petHost && window.petHost.onCursor) window.petHost.onCursor(updateHover);
+window.addEventListener('mouseup', () => {
+  if (!dragging) return;
+  dragging = false;
+  try { window.petHost.dragEnd(); } catch (err) {}
+});
+window.addEventListener('blur', () => {
+  if (!dragging) return;
+  dragging = false;
+  try { window.petHost.dragEnd(); } catch (err) {}
+});
+hot.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  dragging = true;
+  try { window.petHost.dragStart(); } catch (err) {}
+});
+
+// 没有消息时：鼠标一扫过立绘就浮出玻璃窗；有消息时保持显示几秒
+let hideAfter = 0;
+function showGlass(ms) {
+  glass.classList.add('show');
+  glass.classList.remove('dim');
+  if (ms) { hideAfter = Date.now() + ms; }
+}
+function dimGlass() {
+  if (!inp.matches(':focus')) glass.classList.add('dim');
+}
+function tickGlass() {
+  if (hideAfter && Date.now() > hideAfter) {
+    if (!inp.matches(':focus')) { dimGlass(); hideAfter = 0; }
+  }
+  requestAnimationFrame(tickGlass);
+}
+requestAnimationFrame(tickGlass);
+
+window.addEventListener('mousemove', () => { glass.classList.remove('dim'); });
+window.addEventListener('mouseleave', () => { if (!hideAfter) dimGlass(); });
+
+// ── 说话 ──
+let audioEl = null;
+
+// 2026-12-16：气泡长高就把窗口往上长，立绘不被框压住
+let fitTimer = null;
+function fitWindowToGlass() {
+  if (!window.petHost || !window.petHost.fitWindow) return;
+  const h = glass.offsetHeight || 0;
+  if (h <= 0) return;
+  if (fitTimer) return;
+  fitTimer = setTimeout(() => {
+    fitTimer = null;
+    const hh = glass.offsetHeight || 0;
+    if (hh > 0) { try { window.petHost.fitWindow(hh); } catch (err) {} }
+  }, 60);
+}
+
+function speak(text, audio) {
+  bubble.textContent = text || '';
+  showGlass(9000);
+  fitWindowToGlass();
+  if (audio) {
+    try {
+      if (audioEl) { audioEl.pause(); }
+      audioEl = new Audio(API + '/audio/' + encodeURIComponent(audio));
+      audioEl.volume = 1.0;
+      audioEl.play().catch(() => {});
+    } catch (e) {}
+  } else if (audioEl) {
+    try { audioEl.pause(); } catch (e) {}
+    audioEl = null;
+  }
+}
+
+// ── 轮询新事件 ──
+let petShown = true;
+let firstPoll = true;
+async function poll() {
+  try {
+    const r = await fetch(API + '/live?since=' + since);
+    const d = await r.json();
+    const wantShow = d.pet_on !== false;
+    if (!wantShow && audioEl) { try { audioEl.pause(); } catch (err) {} }
+    if (firstPoll) {
+      // 启动时不重放历史消息（否则会把上一句话再念一遍）
+      firstPoll = false;
+      since = d.last || 0;
+    } else {
+      since = d.last || since;
+      if (wantShow) {
+        const micBtn = document.getElementById('mic');
+        for (const it of (d.items || [])) {
+          if (it.type === 'rec') {
+            // 全局热键/录音按钮的状态提示
+            if (it.on) {
+              micBtn.classList.add('rec');
+              bubble.textContent = '在听…';
+              showGlass(0);
+            } else {
+              micBtn.classList.remove('rec');
+              if (it.busy) { bubble.textContent = '…'; showGlass(0); }
+              else if (it.empty) { bubble.textContent = '（没听清）'; showGlass(4000); }
+            }
+            continue;
+          }
+          // 语音补推事件：只播声音，不再改气泡（气泡已经在文字那条里显示了）
+          if (it.type === 'talk_audio' || it.type === 'look_audio') {
+            if (it.audio) {
+              try {
+                if (audioEl) audioEl.pause();
+                audioEl = new Audio(API + '/audio/' + encodeURIComponent(it.audio));
+                audioEl.volume = 1.0;
+                audioEl.play().catch(() => {});
+              } catch (err) {}
+            }
+            continue;
+          }
+          // 只把真说出口的话放进对话栏；silent / reflect（静默思考）只进记忆和控制台
+          if (it.type !== 'talk' && it.type !== 'look') continue;
+          speak(it.text, it.audio);
+        }
+      }
+    }
+    if (wantShow !== petShown) {
+      petShown = wantShow;
+      try { window.petHost.setPetVisible(wantShow); } catch (err) {}
+    }
+  } catch (e) { /* brain 没起 */ }
+  setTimeout(poll, 400);
+}
+poll();
+
+// ── 发送 ──
+async function send() {
+  const t = inp.value.trim();
+  if (!t) return;
+  inp.value = '';
+  bubble.textContent = '…';
+  showGlass(0);
+  try {
+    await fetch(API + '/talk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: t }),
+    });
+  } catch (e) { bubble.textContent = '（连不上她）'; }
+}
+document.getElementById('send').onclick = send;
+inp.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); send(); }
+  e.stopPropagation();
+});
+
+// ── 按住说话：F2 录音（走 Windows 侧 helper）──
+const mic = document.getElementById('mic');
+let recording = false;
+async function startRec() {
+  if (recording) return;
+  recording = true;
+  mic.classList.add('rec');
+  try { await fetch(API + '/rec/start', { method: 'POST' }); } catch (e) {}
+}
+async function stopRec() {
+  if (!recording) return;
+  recording = false;
+  mic.classList.remove('rec');
+  bubble.textContent = '…';
+  showGlass(0);
+  try {
+    // /rec/stop 里大脑已经转写并直接进入 do_talk，不用再发一次 /talk
+    const r = await fetch(API + '/rec/stop', { method: 'POST' });
+    const d = await r.json();
+    if (!(d && d.text)) bubble.textContent = '（没听清）';
+  } catch (e) {}
+}
+mic.addEventListener('mousedown', startRec);
+mic.addEventListener('mouseup', stopRec);
+mic.addEventListener('mouseleave', stopRec);
+
+document.getElementById('close').onclick = () => { glass.classList.add('dim'); hideAfter = 0; };
+
+// ── 滚轮缩放整只桌宠（窗口跟着变，右下角锚点不动，跟小C 一样）──
+const BW = window.innerWidth || 560, BH = window.innerHeight || 940;
+let winScale = 1;
+let wheelTimer = null;
+function applyScale() {
+  // ★ 2026-12-16：立绘固定按 --pet-scale 画。窗口因为气泡长高而变高时，
+  //   不能拿 h/BH 当缩放（否则气泡一长立绘就变大），只用宽度判断。
+  document.documentElement.style.setProperty('--pet-scale', String(winScale));
+}
+applyScale();
+if (window.petHost && window.petHost.onResized) {
+  window.petHost.onResized((w, h) => {
+    if (w > 0) {
+      winScale = Math.min(2.6, Math.max(0.55, w / BW));
+      applyScale();
+      fitWindowToGlass();
+    }
+  });
+}
+window.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const dir = e.deltaY < 0 ? 1.07 : 0.935;
+  winScale = Math.max(0.55, Math.min(2.6, winScale * dir));
+  applyScale();
+  if (wheelTimer) return;
+  wheelTimer = setTimeout(() => {
+    wheelTimer = null;
+    try {
+      window.petHost.resizeWindow(Math.round(BW * winScale), Math.round(BH * winScale));
+      setTimeout(fitWindowToGlass, 80);
+    } catch (err) {}
+  }, 70);
+}, { passive: false, capture: true });
+
+// 启动时先按当前气泡高度把窗口收一次，避免首帧框压住头顶
+setTimeout(fitWindowToGlass, 400);
+</script>
+</body>
+</html>

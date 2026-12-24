@@ -1,0 +1,10 @@
+# companion-state 的 bundle patch
+#
+# 挂载状态机（goals / P 矩阵）。
+# 状态文件在 $DSH_HOME/state/<agent>.json，每轮组装时重新读 ⇒ 改 JSON 立刻生效。
+
+- insert:
+    - id: companion-state
+      name: 'dsh-plugin-companion-state'
+      config:
+        agent: lead

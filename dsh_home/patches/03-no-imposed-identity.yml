@@ -1,0 +1,44 @@
+# 03-no-imposed-identity.yml — remove implicit agent/occupation framing
+#
+# Disable runtime-context and subagent/skill catalog injections so the model
+# is not told it is a named agent, a developer, or a member of a team.
+# Tool bundles themselves are left intact where useful.
+
+# 1. Disable working-directory / policy runtime context
+- id: working-directory-context
+  disabled: true
+
+# 2. Disable subagent-control and agent-team framing
+- id: tool-subagent-control
+  disabled: true
+- id: tool-agent-team
+  disabled: true
+- id: agent-team
+  disabled: true
+
+# 3. Disable skill catalogs that imply a developer occupation
+- id: skill-filesystem
+  disabled: true
+- id: upstream-skills
+  disabled: true
+- id: tool-skill
+  disabled: true
+- id: skill
+  disabled: true
+
+# 4. Minimal system prompt: no harness identity, no persona, no runtime context
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: ''
+    includeRuntimeContext: false
+
+# 5. Disable goal bundles (handled by the application state layer)
+- id: goal
+  disabled: true
+- id: goal-round-driver
+  disabled: true
+- id: command-goal
+  disabled: true
+- id: tool-goal
+  disabled: true

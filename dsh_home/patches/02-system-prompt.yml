@@ -1,0 +1,19 @@
+# 02-system-prompt.yml — baseline system-prompt configuration
+#
+# Keep the harness identity hidden, keep the runtime context, and leave the
+# persona prefix empty so no character description is injected.
+- id: system-prompt
+  config:
+    includeHarnessIdentity: false
+    personaPrefix: ''
+    includeRuntimeContext: true
+
+# Disable the goal-related bundles (handled by the application state layer).
+- id: goal
+  disabled: true
+- id: goal-round-driver
+  disabled: true
+- id: command-goal
+  disabled: true
+- id: tool-goal
+  disabled: true

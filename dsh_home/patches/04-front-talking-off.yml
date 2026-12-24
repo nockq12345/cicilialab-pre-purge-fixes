@@ -1,0 +1,24 @@
+# 04-front-talking-off.yml -- 前台说话降档（2026-12-17 用户拍板）
+#
+# 只覆盖 reasoningEffort：talk / look / watch_intent / enter_sel 这些「对他说出口」的调用
+# 走这一层，把思考关掉；reflect / think 仍走 01 的 high，独处时照旧深想。
+#
+# ★ 为什么必须单独一层 patch，而不是在 01 里改数字：
+#   DSH 的 reasoningEffort 是**模型级**配置（agent-default-model），不在单次调用里传。
+#   brain 每拍都是一个独立 DSH 子进程，共用同一套 patch 栈；要让两种拍子用不同档位，
+#   只能准备两套栈，由 _brain.dsh_ask(mode=...) 决定叠不叠这一层。
+#
+# ★ 实测依据（2026-12-17 09:30，同 prompt 各 3 次）：
+#   talk/high  中位 77 字，多段、带安慰体收尾
+#   talk/off   中位 26 字，单段、无收尾
+#   reflect 不叠加本层，保持 high（off 版反而变成括号内心戏，元分析骨架不变）。
+#
+# ★ 关思考的写法正确性由 01 保证（lesson 4604）：
+#   01 已把 thinkingFormat 设成 chat-template（不是写死 preserve_thinking 的
+#   qwen-chat-template），且 preserve_thinking: false，所以 off 是真关，
+#   不会把思考压进 content。
+- id: agent-default-model
+  config:
+    provider: q4abl
+    model: q4-abl
+    reasoningEffort: low

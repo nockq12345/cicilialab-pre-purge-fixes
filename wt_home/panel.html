@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 陪伴 · 陪玩控制台</title>
+<style>
+  :root {
+    --bg: #0d1120;
+    --panel: rgba(22, 29, 48, .82);
+    --line: rgba(140, 170, 255, .16);
+    --text: #e8eefc;
+    --muted: #8895b3;
+    --blue: #6ea8ff;
+    --green: #59d98e;
+    --purple: #b58cff;
+    --yellow: #f0c35a;
+    --red: #ff7c86;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1200px 700px at 75% -10%, #1d2b52 0%, transparent 55%),
+                radial-gradient(900px 600px at 0% 100%, #17243f 0%, transparent 50%),
+                var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    padding: 22px 18px 40px;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img {
+    width: 66px; height: 66px; border-radius: 16px; object-fit: cover; object-position: 50% 12%;
+    border: 1px solid rgba(180, 205, 255, .35); background: radial-gradient(circle at 50% 35%, #33436e, #161d33);
+    box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .5px; }
+  .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--muted); font-size: 12px;
+  }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; background: #55607a; display: inline-block; }
+  .pill.ok { color: #cfe6ff; border-color: rgba(110,168,255,.35); }
+  .pill.ok i { background: var(--green); box-shadow: 0 0 8px rgba(89,217,142,.8); }
+  .pill.bad { color: #ffc3c7; border-color: rgba(255,124,134,.35); }
+  .pill.bad i { background: var(--red); }
+
+  .controls {
+    margin-top: 18px; padding: 14px 16px; border-radius: 16px;
+    background: var(--panel); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .btn {
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; cursor: pointer;
+    color: var(--text); background: rgba(255,255,255,.05); font-size: 13px; font-family: inherit;
+    transition: .18s;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary {
+    background: linear-gradient(135deg, #4b7dff, #7fa8ff); border-color: transparent; color: #fff;
+    font-weight: 600; box-shadow: 0 6px 18px rgba(80,125,255,.35);
+  }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn.danger { color: #ffb3b8; border-color: rgba(255,124,134,.35); }
+  .btn.danger:hover:not(:disabled) { background: rgba(255,124,134,.12); }
+  .switch-wrap { margin-left: auto; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }
+  .switch {
+    width: 46px; height: 26px; border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.08); position: relative; cursor: pointer; padding: 0;
+    transition: .2s;
+  }
+  .switch .knob {
+    position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+    background: #aab4cc; transition: .2s;
+  }
+  .switch.on { background: rgba(89,217,142,.35); border-color: rgba(89,217,142,.6); }
+  .switch.on .knob { left: 22px; background: #9ff2bf; }
+  .switch:disabled { opacity: .4; cursor: default; }
+  #pet-label { min-width: 1.5em; color: var(--text); }
+
+  .tabs { display: flex; gap: 6px; margin: 20px 0 12px; border-bottom: 1px solid var(--line); }
+  .tab {
+    background: none; border: none; color: var(--muted); padding: 10px 14px; cursor: pointer;
+    font-size: 14px; font-family: inherit; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--blue); font-weight: 600; }
+  .tab em { font-style: normal; font-size: 11px; color: var(--muted); margin-left: 5px; }
+
+  .chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--muted);
+    border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .chip:hover { color: var(--text); }
+  .chip.active { background: rgba(110,168,255,.18); border-color: rgba(110,168,255,.5); color: #d8e8ff; }
+
+  #msg-list, #mem-list { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.16);
+  }
+  .card:hover { border-color: rgba(140,170,255,.3); }
+  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; flex-wrap: wrap; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent;
+    background: rgba(255,255,255,.07); color: #cfd8ee;
+  }
+  .badge.look { background: rgba(110,168,255,.16); color: #a9c9ff; border-color: rgba(110,168,255,.3); }
+  .badge.talk { background: rgba(89,217,142,.14); color: #9ff0bd; border-color: rgba(89,217,142,.3); }
+  .badge.reflect { background: rgba(181,140,255,.16); color: #d2baff; border-color: rgba(181,140,255,.3); }
+  .badge.her_thought { background: rgba(181,140,255,.16); color: #d2baff; border-color: rgba(181,140,255,.3); }
+  .badge.his_talk { background: rgba(110,168,255,.16); color: #a9c9ff; border-color: rgba(110,168,255,.3); }
+  .badge.her_action { background: rgba(89,217,142,.14); color: #9ff0bd; border-color: rgba(89,217,142,.3); }
+  .badge.episode { background: rgba(240,195,90,.14); color: #f5d58c; border-color: rgba(240,195,90,.3); }
+  .badge.world_event { background: rgba(255,124,134,.14); color: #ffb3b8; border-color: rgba(255,124,134,.3); }
+  .time { color: var(--muted); font-size: 12px; }
+  .meta { color: #6d7a97; font-size: 11px; margin-left: auto; }
+  .text { line-height: 1.65; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .desc { margin-top: 7px; color: #6d7a97; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+  .think { margin-top: 9px; border-left: 2px solid rgba(181,140,255,.45); padding-left: 10px; }
+  .think summary { cursor: pointer; color: #b58cff; font-size: 12px; list-style: none; user-select: none; }
+  .think summary::-webkit-details-marker { display: none; }
+  .think summary::before { content: '▸ '; }
+  .think[open] summary::before { content: '▾ '; }
+  .think-body { margin-top: 6px; color: #9aa6c4; font-size: 12px; line-height: 1.65; white-space: pre-wrap; }
+  .think.none { color: #5a6480; font-size: 12px; }
+  .play {
+    margin-left: auto; border: 1px solid var(--line); background: rgba(255,255,255,.05);
+    color: #bcd0f5; border-radius: 8px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .play:hover { background: rgba(110,168,255,.16); }
+  .mini {
+    border: 1px solid var(--line); background: rgba(255,255,255,.05); color: #bcd0f5;
+    border-radius: 8px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .mini:hover:not(:disabled) { background: rgba(110,168,255,.16); }
+  .mini:disabled { opacity: .35; cursor: default; }
+  .swipes { display: inline-flex; align-items: center; gap: 4px; }
+  .sw-n { color: var(--muted); font-size: 12px; min-width: 2.4em; text-align: center; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 20px); opacity: 0;
+    background: rgba(25, 34, 58, .95); border: 1px solid rgba(140,170,255,.35); color: var(--text);
+    padding: 9px 16px; border-radius: 10px; font-size: 13px; pointer-events: none; transition: .22s;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35); z-index: 10;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 底部输入栏：和桌宠头顶那条一致的“玻璃条” */
+  .chatbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9;
+    padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(13,17,32,.96) 35%, rgba(13,17,32,.72) 75%, rgba(13,17,32,0));
+    backdrop-filter: blur(6px);
+  }
+  .chatbar-in {
+    max-width: 1020px; margin: 0 auto; display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(160deg, rgba(236,244,255,.20) 0%, rgba(206,224,246,.12) 55%, rgba(226,236,252,.16) 100%);
+    border: 1px solid rgba(255,255,255,.20); border-radius: 14px; padding: 8px 10px;
+    box-shadow: 0 8px 26px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  #chat-inp {
+    flex: 1; min-width: 0; background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.16); border-radius: 10px;
+    padding: 9px 12px; font-size: 13px; color: #f2f7ff; outline: none; font-family: inherit;
+  }
+  #chat-inp::placeholder { color: rgba(200,214,240,.5); }
+  #chat-inp:focus { background: rgba(255,255,255,.16); border-color: rgba(120,170,255,.65); }
+  #chat-send {
+    width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.14); color: #eaf2ff; font-size: 15px;
+    display: flex; align-items: center; justify-content: center; transition: background .2s, transform .1s;
+  }
+  #chat-send:hover:not(:disabled) { background: rgba(255,255,255,.26); }
+  #chat-send:active:not(:disabled) { transform: scale(.94); }
+  #chat-send:disabled { opacity: .4; cursor: default; }
+  body { padding-bottom: 104px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="/avatar.png" alt="">
+      <div>
+        <h1>AI 陪伴 · 陪玩控制台</h1>
+        <p>战雷陪玩 · 桌宠 / 消息 / 记忆沉淀</p>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="p-brain"><i></i><span>大脑</span></span>
+      <span class="pill" id="p-pet"><i></i><span>桌宠</span></span>
+      <span class="pill" id="p-tts"><i></i><span>TTS</span></span>
+    </div>
+  </header>
+
+  <section class="controls">
+    <button id="btn-start" class="btn primary">一键启动整套系统</button>
+    <button id="btn-stop" class="btn danger">关闭整套系统</button>
+    <div class="switch-wrap">
+      <span>桌宠显示</span>
+      <button id="btn-pet" class="switch" title="只控制桌宠窗口显示，她照常在跑"><span class="knob"></span></button>
+      <span id="pet-label">—</span>
+    </div>
+    <div class="switch-wrap">
+      <span>她的运行</span>
+      <button id="btn-run" class="switch" title="只控制她一个人待着时的沉淀（主动思考）和主动开口；你跟她说话不受影响"><span class="knob"></span></button>
+      <span id="run-label">—</span>
+    </div>
+    <div class="switch-wrap">
+      <span>识图（看她屏幕）</span>
+      <button id="btn-vision" class="switch" title="开了她才能截屏看到你的画面"><span class="knob"></span></button>
+      <span id="vision-label">—</span>
+    </div>
+    <div class="switch-wrap">
+      <span>娱乐（自己看B站）</span>
+      <button id="btn-ent" class="switch" title="开了她一个人的时候会去B站看视频（最短 2 小时一次，每天最多 3 次）"><span class="knob"></span></button>
+      <span id="ent-label">—</span>
+    </div>
+    <div class="switch-wrap">
+      <span>娱乐外发</span>
+      <button id="btn-ent-say" class="switch" title="看完B站的观后感要不要主动发给你；默认关（只记控制台和记忆）"><span class="knob"></span></button>
+      <span id="ent-say-label">—</span>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="messages">她说的话 <em id="msg-count"></em></button>
+    <button class="tab" data-tab="memories">记忆沉淀 <em id="mem-count"></em></button>
+  </nav>
+
+  <main>
+    <section id="tab-messages">
+      <div id="msg-list"><div class="empty">加载中…</div></div>
+    </section>
+    <section id="tab-memories" hidden>
+      <div id="mem-filters" class="chips"></div>
+      <div id="mem-list"><div class="empty">加载中…</div></div>
+    </section>
+  </main>
+</div>
+
+<div class="chatbar">
+  <div class="chatbar-in">
+    <input id="chat-inp" type="text" placeholder="跟她说点什么…（Enter 发送）" autocomplete="off">
+    <button id="chat-send" title="发送（Enter）">➤</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const msgList = $('msg-list'), memList = $('mem-list'), memFilters = $('mem-filters');
+const btnStart = $('btn-start'), btnStop = $('btn-stop'), btnPet = $('btn-pet'), petLabel = $('pet-label');
+const btnRun = $('btn-run'), runLabel = $('run-label');
+const btnVision = $('btn-vision'), visionLabel = $('vision-label');
+const btnEnt = $('btn-ent'), entLabel = $('ent-label');
+const btnEntSay = $('btn-ent-say'), entSayLabel = $('ent-say-label');
+let st = null, activeTab = 'messages', memKind = '', memCounts = {};
+let msgSig = '', curAudio = null, curBtn = null, msgTimer = null, memTimer = null;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtT(t) {
+  if (!t) return '';
+  return String(t).replace('T', ' ').slice(5, 19);
+}
+let toastTimer = null;
+function toast(t) {
+  const el = $('toast');
+  el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function setPill(id, ok, text, bad) {
+  const el = $(id);
+  el.classList.toggle('ok', !!ok);
+  el.classList.toggle('bad', !!bad);
+  el.querySelector('span').textContent = text;
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    st = d;
+    const br = !!(d.brain && d.brain.running);
+    setPill('p-brain', br, br ? '大脑 :8813 在线' : '大脑离线', !br);
+    const pet = !!(d.pet && d.pet.running);
+    setPill('p-pet', pet, pet ? '桌宠运行中' : '桌宠未运行', !pet);
+    const tts = br && d.brain.state && d.brain.state.tts;
+    setPill('p-tts', !!tts, br ? (tts ? 'TTS 正常' : 'TTS 异常') : 'TTS —', br && !tts);
+    const on = d.pet_on === true;
+    btnPet.classList.toggle('on', on);
+    btnPet.disabled = !br;
+    petLabel.textContent = d.pet_on === null ? '—' : (on ? '显示' : '隐藏');
+    const runOn = !(d.brain && d.brain.state && d.brain.state.brain_run === false);
+    btnRun.classList.toggle('on', runOn);
+    btnRun.disabled = !br;
+    runLabel.textContent = br ? (runOn ? '跑着' : '暂停') : '—';
+    const visOn = !!(d.brain && d.brain.state && d.brain.state.vision === true);
+    btnVision.classList.toggle('on', visOn);
+    btnVision.disabled = !br;
+    visionLabel.textContent = br ? (visOn ? '开' : '关') : '—';
+    const entOn = !!(d.brain && d.brain.state && d.brain.state.entertain === true);
+    btnEnt.classList.toggle('on', entOn);
+    btnEnt.disabled = !br;
+    entLabel.textContent = br ? (entOn ? '开' : '关') : '—';
+    const entSayOn = !!(d.brain && d.brain.state && d.brain.state.entertain_say === true);
+    btnEntSay.classList.toggle('on', entSayOn);
+    btnEntSay.disabled = !br;
+    entSayLabel.textContent = br ? (entSayOn ? '开' : '关') : '—';
+    const allOn = br && pet;
+    btnStart.disabled = allOn;
+    btnStart.textContent = allOn ? '系统运行中' : '一键启动整套系统';
+  } catch (e) {
+    setPill('p-brain', false, '控制台离线', true);
+  }
+}
+
+btnStart.onclick = async () => {
+  btnStart.disabled = true;
+  btnStart.textContent = '启动中…';
+  try {
+    const r = await fetch('/api/start-all', { method: 'POST' });
+    const d = await r.json();
+    const l = (d.launched || []).map(x => x === 'brain' ? '大脑' : (x === 'pet' ? '桌宠' : x));
+    toast(l.length ? '已启动：' + l.join(' + ') : '系统已经在线');
+  } catch (e) { toast('启动失败，看看控制台窗口还在不在'); }
+  await refreshStatus();
+  refreshMessages(true);
+};
+
+btnStop.onclick = async () => {
+  if (!confirm('确定关闭大脑和桌宠？（控制台会留着，方便再一键拉起）')) return;
+  btnStop.disabled = true;
+  try {
+    await fetch('/api/stop-all', { method: 'POST' });
+    toast('已经关闭整套系统');
+  } catch (e) { toast('关闭失败'); }
+  btnStop.disabled = false;
+  await refreshStatus();
+};
+
+btnPet.onclick = async () => {
+  if (!st) return;
+  const next = !(st.pet_on === true);
+  try {
+    const r = await fetch('/api/pet', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: next }),
+    });
+    const d = await r.json();
+    if (!d.ok) { toast(d.error || '切换失败'); return; }
+    toast(d.pet_on ? (d.launched_pet ? '桌宠已显示（窗口已拉起）' : '桌宠已显示') : '桌宠已隐藏（她照常在跑）');
+  } catch (e) { toast('切换失败'); }
+  await refreshStatus();
+};
+
+btnRun.onclick = async () => {
+  if (!st) return;
+  const cur = !(st.brain && st.brain.state && st.brain.state.brain_run === false);
+  try {
+    const r = await fetch('/api/brain-run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: !cur }),
+    });
+    const d = await r.json();
+    if (!d.ok) { toast(d.error || '切换失败'); return; }
+    toast(d.brain_run ? '她继续自己沉淀和主动开口了（你跟她说话一直不受影响）' : '她不再主动沉淀/开口了，但你跟她说话她照常回');
+  } catch (e) { toast('切换失败'); }
+  await refreshStatus();
+};
+
+btnVision.onclick = async () => {
+  if (!st) return;
+  const cur = !!(st.brain && st.brain.state && st.brain.state.vision === true);
+  try {
+    const r = await fetch('/api/vision', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on: !cur }),
+    });
+    const d = await r.json();
+    if (!d.ok) { toast(d.error || '切换失败'); return; }
+    toast(d.vision ? '识图已开：她能看到你的屏幕了' : '识图已关：她看不到屏幕');
+  } catch (e) { toast('切换失败'); }
+  await refreshStatus();
+};
+
+async function toggleEntertain(patch, okText) {
+  try {
+    const r = await fetch('/api/entertain', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    const d = await r.json();
+    if (!d.ok) { toast(d.error || '切换失败'); return; }
+    toast(okText(d));
+  } catch (e) { toast('切换失败'); }
+  await refreshStatus();
+}
+btnEnt.onclick = () => {
+  if (!st) return;
+  const cur = !!(st.brain && st.brain.state && st.brain.state.entertain === true);
+  toggleEntertain({ on: !cur }, (d) => d.entertain ? '娱乐已开：她一个人的时候可能会去B站看视频' : '娱乐已关');
+};
+btnEntSay.onclick = () => {
+  if (!st) return;
+  const cur = !!(st.brain && st.brain.state && st.brain.state.entertain_say === true);
+  toggleEntertain({ say: !cur }, (d) => d.entertain_say ? '娱乐外发已开：看完的观后感会主动发给你' : '娱乐外发已关：观后感只记控制台和记忆');
+};
+
+async function refreshMessages(force) {
+  try {
+    const r = await fetch('/api/messages?limit=300');
+    const d = await r.json();
+    const items = d.items || [];
+    const sig = items.length + '|' + (items[0] ? items[0].id + '|' + items[0].t : '');
+    if (!force && sig === msgSig) return;
+    msgSig = sig;
+    $('msg-count').textContent = items.length;
+    if (!items.length) {
+      msgList.innerHTML = '<div class="empty">她还没说过话</div>';
+      return;
+    }
+    const labels = { talk: '回复', look: '主动', reflect: '沉淀' };
+    msgList.innerHTML = items.map((it) => {
+      const t = it.type || 'talk';
+      const play = it.audio ? `<button class="play" data-a="${esc(it.audio)}">▶ 播放</button>` : '';
+      const sw = Array.isArray(it.swipes) ? it.swipes : [];
+      const sid = Number(it.swipe_id || 0);
+      let act = play;
+      if (t === 'talk' && it.seq != null) {
+        if (it.is_last_talk) {
+          if (sw.length > 1) {
+            act += `<span class="swipes"><button class="mini sw-l" data-seq="${it.seq}" ${sid <= 0 ? 'disabled' : ''}>◀</button><span class="sw-n">${sid + 1}/${sw.length}</span><button class="mini sw-r" data-seq="${it.seq}" ${sid >= sw.length - 1 ? 'disabled' : ''}>▶</button></span>`;
+          }
+          act += `<button class="mini regen" data-seq="${it.seq}" title="清掉这一版的影响，用同一段上下文再生成一版">↻ 重新生成</button>`;
+        } else {
+          act += `<button class="mini rollback" data-seq="${it.seq}" title="回到这一轮完成时，后面的对话会移除">⏪ 回退到这里</button>`;
+        }
+      }
+      const think = String(it.think || '').trim();
+      const thinkBlock = think
+        ? `<details class="think" open><summary>她当时的想法</summary><div class="think-body">${esc(think)}</div></details>`
+        : `<div class="think none">（这一句没有留下思考记录）</div>`;
+      return `<div class="card msg">
+        <div class="card-head"><span class="badge ${esc(t)}">${esc(labels[t] || t)}</span><span class="time">${esc(fmtT(it.t))}</span>${act}</div>
+        <div class="text">${esc(it.text || '')}</div>
+        ${thinkBlock}
+        ${it.desc ? `<div class="desc">${esc(it.desc)}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) { /* 控制台还在，忽略 */ }
+}
+
+msgList.addEventListener('click', (e) => {
+  const rb = e.target.closest('.regen');
+  if (rb) { doRegen(rb); return; }
+  const sb = e.target.closest('.sw-l, .sw-r');
+  if (sb) { doSwipe(sb, sb.classList.contains('sw-l') ? -1 : 1); return; }
+  const cb = e.target.closest('.rollback');
+  if (cb) { doRollback(cb); return; }
+  const b = e.target.closest('.play');
+  if (!b) return;
+  const name = b.dataset.a;
+  if (!name) return;
+  if (curBtn === b && curAudio) {
+    if (curAudio.paused) { curAudio.play(); b.textContent = '⏸ 播放'; }
+    else { curAudio.pause(); b.textContent = '▶ 播放'; }
+    return;
+  }
+  if (curAudio) { curAudio.pause(); if (curBtn) curBtn.textContent = '▶ 播放'; }
+  curAudio = new Audio('http://127.0.0.1:8813/audio/' + encodeURIComponent(name));
+  curBtn = b;
+  b.textContent = '⏸ 播放';
+  curAudio.onended = () => { if (curBtn === b) b.textContent = '▶ 播放'; };
+  curAudio.play().catch(() => { b.textContent = '▶ 播放'; toast('播放失败，大脑是不是没开'); });
+});
+
+async function postBrain(path, body) {
+  const r = await fetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
+}
+async function doRegen(btn) {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = '生成中…';
+  toast('正在重新生成，要等模型跑完…');
+  try {
+    const d = await postBrain('/api/regen', { seq: Number(btn.dataset.seq) });
+    if (!d.ok) { toast(d.error || '重新生成失败'); btn.disabled = false; btn.textContent = '↻ 重新生成'; return; }
+    toast('新版生成好了');
+    await refreshMessages(true);
+  } catch (e) {
+    toast('重新生成失败：大脑没在线？');
+    btn.disabled = false; btn.textContent = '↻ 重新生成';
+  }
+}
+async function doSwipe(btn, dir) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const d = await postBrain('/api/swipe', { seq: Number(btn.dataset.seq), dir });
+    if (!d.ok) { toast(d.error || '切换失败'); btn.disabled = false; return; }
+    await refreshMessages(true);
+  } catch (e) { toast('切换失败'); btn.disabled = false; }
+}
+async function doRollback(btn) {
+  if (btn.disabled) return;
+  if (!confirm('回退到这一轮完成时？这一轮之后的对话和她的状态都会移除。')) return;
+  btn.disabled = true;
+  try {
+    const d = await postBrain('/api/rollback', { seq: Number(btn.dataset.seq) });
+    if (!d.ok) { toast(d.error || '回退失败'); btn.disabled = false; return; }
+    toast('已回退到那一轮');
+    await refreshMessages(true);
+  } catch (e) { toast('回退失败'); btn.disabled = false; }
+}
+
+const KIND_LABELS = {
+  her_thought: '她的想法', his_talk: '他说的话', her_action: '她的行动',
+  episode: '片段', world_event: '世界事件'
+};
+
+function renderFilters() {
+  const total = Object.values(memCounts).reduce((a, b) => a + (b || 0), 0);
+  const chips = [
+    ['', '全部 ' + total],
+    ['her_thought', '她的想法 ' + (memCounts.her_thought || 0)],
+    ['his_talk', '他说的话 ' + (memCounts.his_talk || 0)],
+    ['her_action', '她的行动 ' + (memCounts.her_action || 0)],
+    ['episode', '片段 ' + (memCounts.episode || 0)],
+    ['world_event', '世界事件 ' + (memCounts.world_event || 0)],
+  ];
+  memFilters.innerHTML = chips.map(([k, label]) =>
+    `<button class="chip ${k === memKind ? 'active' : ''}" data-k="${esc(k)}">${esc(label)}</button>`
+  ).join('');
+}
+
+async function refreshMemories() {
+  try {
+    const q = '/api/memories?limit=400' + (memKind ? '&kind=' + encodeURIComponent(memKind) : '');
+    const r = await fetch(q);
+    const d = await r.json();
+    memCounts = d.counts || {};
+    renderFilters();
+    $('mem-count').textContent = d.total || 0;
+    const items = d.items || [];
+    if (!items.length) {
+      memList.innerHTML = '<div class="empty">这个分类里还没有记忆</div>';
+      return;
+    }
+    memList.innerHTML = items.map((x) => {
+      const k = x.kind || '?';
+      const meta = [
+        x.session != null ? '场 ' + x.session : '',
+        x.turn != null ? '轮 ' + x.turn : '',
+        x.importance != null ? '重要度 ' + x.importance : '',
+        x.vad_v != null ? 'V ' + Number(x.vad_v).toFixed(2) : '',
+        x.vad_a != null ? 'A ' + Number(x.vad_a).toFixed(2) : '',
+      ].filter(Boolean).join(' · ');
+      return `<div class="card mem">
+        <div class="card-head"><span class="badge ${esc(k)}">${esc(KIND_LABELS[k] || k)}</span><span class="time">${esc(fmtT(x.at))}</span><span class="meta">${esc(meta)}</span></div>
+        <div class="text">${esc(x.topic || '')}</div>
+        ${x.her_stance ? `<div class="desc">立场：${esc(x.her_stance)}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) { /* ignore */ }
+}
+
+memFilters.addEventListener('click', (e) => {
+  const c = e.target.closest('.chip');
+  if (!c) return;
+  memKind = c.dataset.k || '';
+  refreshMemories();
+});
+
+document.querySelectorAll('.tab').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+    activeTab = b.dataset.tab;
+    $('tab-messages').hidden = activeTab !== 'messages';
+    $('tab-memories').hidden = activeTab !== 'memories';
+    if (activeTab === 'memories') refreshMemories();
+  };
+});
+
+refreshStatus();
+refreshMessages(true);
+setInterval(refreshStatus, 2000);
+setInterval(() => refreshMessages(false), 3000);
+setInterval(() => { if (activeTab === 'memories') refreshMemories(); }, 8000);
+
+// ── 底部输入栏：直接打给大脑（和桌宠头顶那条走同一个 /talk）──
+const chatInp = $('chat-inp'), chatSend = $('chat-send');
+async function sendChat() {
+  const text = (chatInp.value || '').trim();
+  if (!text) return;
+  chatInp.value = '';
+  chatSend.disabled = true;
+  try {
+    const r = await fetch('http://127.0.0.1:8813/talk', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.ok === false) { toast('没发出去：' + (d.error || r.status)); return; }
+    toast('已发给她');
+    setTimeout(() => refreshMessages(true), 1200);
+  } catch (e) {
+    toast('大脑没在线，先点「一键启动整套系统」');
+  } finally {
+    chatSend.disabled = false;
+    chatInp.focus();
+  }
+}
+chatSend.onclick = sendChat;
+chatInp.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+});
+</script>
+</body>
+</html>
